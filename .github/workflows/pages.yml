@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # 매일 한국 시간 0시 5분에 다시 빌드한다. 새 요율 시행일(1월 1일, 7월 1일 등)에
+  # 페이지 제목·본문·표의 숫자가 저절로 새 기준으로 바뀐다. (계산기 자체는 브라우저에서 0시에 바로 바뀜)
+  schedule:
+    - cron: "5 15 * * *"
 
 permissions:
   contents: read

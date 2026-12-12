@@ -5,21 +5,80 @@
 })(typeof self !== "undefined" ? self : this, function (TAX_TABLE) {
   "use strict";
 
-  // ── 2026년 기준값 ───────────────────────────────────────────────
+  // ── 시행일별 기준값 ─────────────────────────────────────────────
+  // 오늘(한국 시간) 날짜보다 시행일이 늦지 않은 것 중 가장 최근 묶음을 쓴다.
+  // 새 요율이 확정되면 묶음 하나를 뒤에 더하면 되고, 그날 0시부터 브라우저 계산이 저절로 바뀐다.
   // 요율은 10만분율 정수로 둬서 부동소수점 오차 없이 10원 미만을 버린다.
-  var RATES = {
-    year: 2026,
-    basis: "2026년 7월 1일 이후",
-    pension: 4750, // 국민연금 근로자 4.75% (총 9.5%)
-    pensionMin: 410000, // 기준소득월액 하한 (2026.7~2027.6)
-    pensionMax: 6590000, // 기준소득월액 상한 (2026.7~2027.6)
-    health: 3595, // 건강보험 근로자 3.595% (총 7.19%)
-    care: 13140, // 장기요양 = 건강보험료의 13.14%
-    employment: 900, // 고용보험 근로자 0.9%
-    minWage: 10320, // 2026년 최저시급
-    nonTaxableMeal: 200000, // 식대 비과세 한도(월)
-    taxTableRevised: "2026. 2. 27.",
-  };
+  var RATE_SETS = [
+    {
+      from: "2026-07-01",
+      year: 2026,
+      effective: "2026년 7월 1일",
+      pension: 4750, // 국민연금 근로자 4.75%
+      pensionTotal: "9.5%",
+      pensionMin: 410000, // 기준소득월액 하한 (2026.7~2027.6)
+      pensionMax: 6590000, // 기준소득월액 상한 (2026.7~2027.6)
+      pensionPeriod: "2026. 7. ~ 2027. 6.",
+      health: 3595, // 건강보험 근로자 3.595%
+      healthTotal: "7.19%",
+      care: 13140, // 장기요양 = 건강보험료의 13.14%
+      careIncome: "0.9448%",
+      employment: 900, // 고용보험(실업급여) 근로자 0.9%
+      minWage: 10320,
+      minWagePrev: 10030,
+      minWageNotice: "고용노동부 고시 제2025-47호",
+      nonTaxableMeal: 200000, // 식대 비과세 한도(월)
+      taxTableRevised: "2026. 2. 27.",
+      changes:
+        "국민연금 요율이 9%에서 9.5%(근로자 4.75%)로, 건강보험은 7.09%에서 7.19%로 올랐어요. 3월부터는 8~20세 자녀 공제가 커졌고, 7월부터 국민연금 기준소득월액 상한이 659만원으로 올랐어요.",
+      next: "2027년 1월 1일부터 국민연금 요율이 10%(근로자 5%)로, 장기요양보험은 건강보험료의 13.90%로 오르고, 최저시급이 10,700원이 돼요. 이날 0시부터 계산에 자동으로 반영돼요. 고용보험료율 인상안(근로자 0.9% → 1.0%)은 시행령이 확정되면 반영할게요.",
+    },
+    {
+      from: "2027-01-01",
+      year: 2027,
+      effective: "2027년 1월 1일",
+      pension: 5000, // 국민연금 근로자 5% (국민연금법 부칙, 매년 0.5%p 인상)
+      pensionTotal: "10%",
+      pensionMin: 410000, // 2027년 7월에 다시 고시됨
+      pensionMax: 6590000,
+      pensionPeriod: "2026. 7. ~ 2027. 6.",
+      health: 3595, // 2027년 동결 (2026. 9. 8. 건정심)
+      healthTotal: "7.19%",
+      care: 13900, // 건강보험료의 13.90% = 소득의 0.9994% (2026. 10. 30. 장기요양위원회)
+      careIncome: "0.9994%",
+      employment: 900, // 1.0% 인상안은 시행령 공포 전이라 아직 반영하지 않음
+      minWage: 10700, // 고용노동부 고시 제2026-60호
+      minWagePrev: 10320,
+      minWageNotice: "고용노동부 고시 제2026-60호",
+      nonTaxableMeal: 200000,
+      taxTableRevised: "2026. 2. 27.",
+      changes:
+        "국민연금 요율이 9.5%에서 10%(근로자 5%)로, 장기요양보험은 건강보험료의 13.14%에서 13.90%로 올랐어요. 건강보험료율은 7.19%로 동결됐고, 최저시급은 10,700원이 됐어요.",
+      next: "7월에 국민연금 기준소득월액 상·하한이 바뀌어요. 고용보험료율 인상안(근로자 0.9% → 1.0%)과 간이세액표 개정은 확정되는 대로 반영할게요.",
+    },
+  ];
+
+  function todayKST() {
+    var d = new Date();
+    try {
+      return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(d);
+    } catch (e) {
+      var k = new Date(d.getTime() + (d.getTimezoneOffset() + 540) * 60000);
+      var m = k.getMonth() + 1,
+        day = k.getDate();
+      return k.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+    }
+  }
+  function ratesFor(iso) {
+    var r = RATE_SETS[0];
+    for (var i = 1; i < RATE_SETS.length; i++) if (RATE_SETS[i].from <= iso) r = RATE_SETS[i];
+    return r;
+  }
+  var RATES = ratesFor(todayKST());
+  // 4750 → "4.75%"
+  function rateText(x) {
+    return String(x / 1000) + "%";
+  }
 
   function floor10(x) {
     return Math.floor(x / 10) * 10;
@@ -383,8 +442,18 @@
     };
   }
 
-  return {
+  var api = {
     RATES: RATES,
+    RATE_SETS: RATE_SETS,
+    ratesFor: ratesFor,
+    todayKST: todayKST,
+    rateText: rateText,
+    // 특정 날짜 기준으로 계산하기 (빌드·테스트용). 'YYYY-MM-DD'
+    setDate: function (iso) {
+      RATES = ratesFor(iso);
+      api.RATES = RATES;
+      return RATES;
+    },
     floor10: floor10,
     incomeTax: incomeTax,
     childCredit: childCredit,
@@ -399,4 +468,5 @@
     addMonths: addMonths,
     parseDate: parseDate,
   };
+  return api;
 });

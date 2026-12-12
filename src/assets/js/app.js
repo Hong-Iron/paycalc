@@ -4,6 +4,8 @@
   var C = window.PayCalc,
     V = window.PayView,
     SITE = window.SITE || {};
+  // AS_OF로 빌드한 미리보기에서만 기준일을 고정한다 (평소에는 오늘 한국 날짜)
+  if (SITE.asOf) C.setDate(SITE.asOf);
   var doc = document;
   function $(s, el) {
     return (el || doc).querySelector(s);
@@ -605,6 +607,11 @@
       hoursEl = $("#hoursPerDay"),
       stub = $("#stub");
     var s = load("hourly") || {};
+    // 지난해 최저시급이 저장돼 있으면 올해 최저시급으로 바꿔 보여 준다
+    var pastMins = C.RATE_SETS.map(function (x) {
+      return x.minWage;
+    });
+    if (s.w && s.w !== C.RATES.minWage && pastMins.indexOf(s.w) !== -1) s.w = null;
     setMoney(wageEl, parseInt(param("w") || s.w || C.RATES.minWage, 10));
     hoursEl.value = param("h") || s.h || 8;
     setStep("days", parseInt(param("d") || s.d || 5, 10));

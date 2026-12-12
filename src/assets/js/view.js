@@ -59,10 +59,10 @@
         {
           name: "공제",
           rows: [
-            { label: "국민연금", note: "4.75%", value: r.pension },
-            { label: "건강보험", note: "3.595%", value: r.health },
-            { label: "장기요양보험", note: "건강보험료의 13.14%", value: r.care },
-            { label: "고용보험", note: "0.9%", value: r.employment },
+            { label: "국민연금", note: C.rateText(C.RATES.pension), value: r.pension },
+            { label: "건강보험", note: C.rateText(C.RATES.health), value: r.health },
+            { label: "장기요양보험", note: "건강보험료의 " + C.rateText(C.RATES.care), value: r.care },
+            { label: "고용보험", note: C.rateText(C.RATES.employment), value: r.employment },
             { label: "소득세", note: "간이세액표", value: r.incomeTax },
             { label: "지방소득세", note: "소득세의 10%", value: r.localTax },
           ],
@@ -153,7 +153,7 @@
         ["공제", { none: "없음", freelance: "3.3% (사업소득)", insured: "4대보험 가입" }[r.deduction]],
       ],
       groups: groups,
-      warn: r.belowMinimum ? "2026년 최저시급은 " + won(C.RATES.minWage) + "원이에요. 입력한 시급이 최저임금보다 낮아요." : null,
+      warn: r.belowMinimum ? C.RATES.year + "년 최저시급은 " + won(C.RATES.minWage) + "원이에요. 입력한 시급이 최저임금보다 낮아요." : null,
       total: { label: r.deduction === "none" ? "월 예상 급여" : "월 실수령액", value: r.net },
       foot: ["주급 " + won(r.weeklyTotal) + "원", "월 " + r.monthlyHours + "시간 기준"],
     };

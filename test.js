@@ -3,6 +3,9 @@
 const assert = require("assert");
 const C = require("./src/assets/js/calc.js");
 
+// ── 2026년 기준 ──
+C.setDate("2026-12-12");
+
 let passed = 0;
 function check(name, actual, expected) {
   assert.strictEqual(actual, expected, `${name}: 기대 ${expected}, 실제 ${actual}`);
@@ -77,5 +80,25 @@ check("이자과세 15.4%", sa.tax, 3000);
 check("만기 수령액", sa.maturity, 1216500);
 const de = C.savings({ type: "deposit", amount: 10000000, months: 12, rate: 3.5, tax: "exempt" });
 check("예금 비과세", de.maturity, 10350000);
+
+// 7) 기준일 전환
+check("2026-12-31은 2026년 요율", C.setDate("2026-12-31").year, 2026);
+check("2027-01-01은 2027년 요율", C.setDate("2027-01-01").year, 2027);
+check("시행일 이전 날짜는 가장 이른 묶음", C.ratesFor("2026-01-01").year, 2026);
+
+// ── 2027년 기준 (국민연금 5%, 장기요양 13.90%, 최저시급 10,700원) ──
+C.setDate("2027-01-01");
+const s27 = C.salary({ annual: 40000000, nonTaxable: 200000, family: 1, children: 0 });
+check("2027 국민연금 3,133,000×5%", s27.pension, 156650);
+check("2027 건강보험 (동결)", s27.health, 112640);
+check("2027 장기요양 112,640×13.90%", s27.care, 15650);
+check("2027 고용보험 (인상안 미확정, 0.9%)", s27.employment, 28190);
+check("2027 소득세 (간이세액표 동일)", s27.incomeTax, 84620);
+check("2027 월 실수령", s27.net, 3333333 - (156650 + 112640 + 15650 + 28190 + 84620 + 8460));
+check("2027 국민연금 상한 659만원×5%", C.salary({ annual: 120000000 }).pension, 329500);
+const h27 = C.hourly({ hoursPerDay: 8, daysPerWeek: 5 });
+check("2027 기본 시급", h27.wage, 10700);
+check("2027 최저임금 월급 (공식 2,236,300원)", h27.monthlyPay, 2236300);
+check("2027 최저임금 미만 경고", C.hourly({ wage: 10320, hoursPerDay: 8, daysPerWeek: 5 }).belowMinimum, true);
 
 console.log(`✓ ${passed}개 검증 통과`);

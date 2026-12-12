@@ -14,7 +14,18 @@ const OUT = path.join(__dirname, "dist");
 // configure-pages가 커스텀 도메인 주소를 http://로 넘겨줄 때가 있어 https로 맞춘다
 const SITE_URL = (process.env.SITE_URL || CFG.siteUrl).replace(/\/+$/, "").replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/, "https://");
 const BASE_PATH = new URL(SITE_URL + "/").pathname;
-const TODAY = new Date().toISOString().slice(0, 10);
+// 한국 날짜 기준. AS_OF=2027-01-01 처럼 주면 그날 기준으로 미리 만들어 볼 수 있다
+const TODAY = C.todayKST();
+const AS_OF = process.env.AS_OF || TODAY;
+const R = C.setDate(AS_OF);
+const Y = R.year;
+const pctOf = (x) => C.rateText(x);
+// sitemap lastmod: 요율 시행일과 마지막 커밋 날짜 중 늦은 날 (매일 다시 빌드해도 바뀌지 않게)
+let LASTMOD = R.from;
+try {
+  const commit = require("child_process").execSync("git log -1 --format=%cs", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(commit) && commit > LASTMOD) LASTMOD = commit;
+} catch (e) {}
 const NAME = CFG.name;
 const won = V.won,
   man = V.man,
@@ -119,13 +130,13 @@ function footer(root) {
   const sponsor = CFG.sponsorEmail || CFG.contactEmail;
   return `<footer class="site-foot"><div class="wrap cols">
 <div>
-<p><strong>${esc(NAME)}</strong>는 2026년 4대보험 요율과 국세청 근로소득 간이세액표(2026. 2. 27. 개정)를 그대로 적용한 계산기예요.</p>
+<p><strong>${esc(NAME)}</strong>는 ${Y}년 4대보험 요율과 국세청 근로소득 간이세액표(${R.taxTableRevised} 개정)를 그대로 적용한 계산기예요.</p>
 <p>결과는 참고용 예상치예요. 회사의 급여 규정, 비과세 항목, 연말정산 결과에 따라 실제 금액과 다를 수 있어요. 입력한 숫자는 서버로 보내지 않아요.</p>
-<p>기준 갱신 ${TODAY.replace(/-/g, ". ")}.</p>
+<p>${R.effective}부터 적용되는 요율 기준. 바뀌는 날 0시에 계산이 자동으로 새 요율로 넘어가요.</p>
 </div>
 <ul>
 <li><a href="${root}about/">계산 기준과 출처</a></li>
-<li><a href="${root}salary-table/">2026 연봉 실수령액 표</a></li>
+<li><a href="${root}salary-table/">${Y} 연봉 실수령액 표</a></li>
 ${contact ? `<li><a href="mailto:${esc(contact)}?subject=${encodeURIComponent("[" + NAME + "] 오류 제보")}">오류 제보</a></li>` : ""}
 ${sponsor ? `<li><a href="mailto:${esc(sponsor)}?subject=${encodeURIComponent("[" + NAME + "] 광고·제휴 문의")}">광고·제휴 문의</a></li>` : ""}
 ${CFG.donateUrl ? `<li><a href="${esc(CFG.donateUrl)}" target="_blank" rel="noopener">후원하기</a></li>` : ""}
@@ -134,7 +145,7 @@ ${CFG.donateUrl ? `<li><a href="${esc(CFG.donateUrl)}" target="_blank" rel="noop
 }
 
 function scripts(root, list) {
-  const site = `<script>window.SITE=${JSON.stringify({ name: NAME })};</script>`;
+  const site = `<script>window.SITE=${JSON.stringify(process.env.AS_OF ? { name: NAME, asOf: AS_OF } : { name: NAME })};</script>`;
   const js = list.map((n) => `<script src="${asset(root, "assets/js/" + n + ".js")}" defer></script>`).join("\n");
   const gc = CFG.goatcounter ? `<script data-goatcounter="https://${esc(CFG.goatcounter)}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>` : "";
   return site + "\n" + js + "\n" + gc;
@@ -292,8 +303,8 @@ function miniSalaryTable(root, list, current) {
 const METHOD = `<ol>
 <li><strong>월 급여</strong>: 연봉을 12로 나눠요. 퇴직금이 연봉에 포함돼 있으면 13으로 나눠요.</li>
 <li><strong>과세 대상</strong>: 식대 같은 비과세 금액을 빼요. 4대보험과 소득세는 이 금액을 기준으로 매겨요.</li>
-<li><strong>4대보험</strong>: 국민연금 4.75%(기준소득월액 41만~659만원 범위, 천원 미만 절사), 건강보험 3.595%, 장기요양보험은 건강보험료의 13.14%, 고용보험 0.9%. 모두 10원 미만은 버려요.</li>
-<li><strong>소득세</strong>: 국세청 근로소득 간이세액표(소득세법 시행령 별표2, 2026. 2. 27. 개정)에서 월급여와 부양가족 수에 맞는 칸을 그대로 찾아요. 8~20세 자녀가 있으면 1명 20,830원, 2명 45,830원, 3명부터 1명당 33,330원을 더 빼요.</li>
+<li><strong>4대보험</strong>: 국민연금 ${pctOf(R.pension)}(기준소득월액 ${man(R.pensionMin, { bare: true })}~${man(R.pensionMax)} 범위, 천원 미만 절사), 건강보험 ${pctOf(R.health)}, 장기요양보험은 건강보험료의 ${pctOf(R.care)}, 고용보험 ${pctOf(R.employment)}. 모두 10원 미만은 버려요.</li>
+<li><strong>소득세</strong>: 국세청 근로소득 간이세액표(소득세법 시행령 별표2, ${R.taxTableRevised} 개정)에서 월급여와 부양가족 수에 맞는 칸을 그대로 찾아요. 8~20세 자녀가 있으면 1명 20,830원, 2명 45,830원, 3명부터 1명당 33,330원을 더 빼요.</li>
 <li><strong>지방소득세</strong>: 소득세의 10%.</li>
 </ol>`;
 
@@ -304,12 +315,13 @@ const SALARY_FAQ = [
   ["부양가족 수에는 누가 들어가나요?", "본인을 포함해 배우자, 연소득 100만원 이하인 부모·자녀·형제자매 등 기본공제 대상자를 셉니다. 맞벌이라면 보통 자녀를 한쪽에만 넣어요."],
   ["원천징수 80%와 120%는 무엇인가요?", "매달 떼는 소득세를 간이세액표의 80%, 100%, 120% 중에서 근로자가 고를 수 있어요. 80%면 월급이 조금 늘지만 연말정산에서 돌려받는 돈이 줄거나 더 낼 수 있어요."],
   ["연말정산을 하면 금액이 달라지나요?", "매달 떼는 소득세는 미리 내는 세금이에요. 실제 세금은 다음 해 2월 연말정산에서 카드 사용액, 보험료, 의료비 등을 반영해 확정되고, 차액은 환급받거나 추가로 냅니다."],
-  ["2026년에 무엇이 바뀌었나요?", "국민연금 요율이 9%에서 9.5%(근로자 4.75%)로, 건강보험은 7.09%에서 7.19%로 올랐어요. 3월부터는 8~20세 자녀 공제가 커졌고, 7월부터 국민연금 기준소득월액 상한이 659만원으로 올랐어요."],
+  [`${Y}년에 무엇이 바뀌었나요?`, R.changes],
+  ["앞으로 바뀌는 것은요?", R.next],
 ];
 
 function buildHome() {
-  const title = `연봉 실수령액 계산기 2026 - 월급 실수령액 원 단위 계산 | ${NAME}`;
-  const description = "2026년 4대보험 요율과 국세청 근로소득 간이세액표(2026. 2. 27. 개정)를 그대로 적용해 연봉·월급 실수령액을 원 단위로 계산해요. 가입 없이, 입력값은 서버로 보내지 않아요.";
+  const title = `연봉 실수령액 계산기 ${Y} - 월급 실수령액 원 단위 계산 | ${NAME}`;
+  const description = `${Y}년 4대보험 요율과 국세청 근로소득 간이세액표(${R.taxTableRevised} 개정)를 그대로 적용해 연봉·월급 실수령액을 원 단위로 계산해요. 가입 없이, 입력값은 서버로 보내지 않아요.`;
   page({
     path: "",
     nav: "salary",
@@ -322,7 +334,7 @@ function buildHome() {
       appLD("연봉 실수령액 계산기", SITE_URL + "/", description),
       faqLD(SALARY_FAQ),
     ],
-    body: (root) => `${salaryCalc(root, 4000, "2026년 연봉 실수령액 계산기")}
+    body: (root) => `${salaryCalc(root, 4000, `${Y}년 연봉 실수령액 계산기`)}
 <section class="section"><div class="wrap">
 <h2>연봉별 실수령액</h2>
 <p class="lede">비과세 식대 20만원, 부양가족 1명(본인) 기준이에요. 연봉을 누르면 부양가족별 금액과 공제 내역을 자세히 볼 수 있어요.</p>
@@ -345,8 +357,8 @@ function buildSalaryPages() {
       next = SALARY_PAGES[idx + 1];
     const sev = sal(m, { severanceIncluded: true });
     const hourlyWage = Math.floor(r.gross / 209);
-    const title = `연봉 ${plain(m)} 실수령액 2026 - 월 ${won(r.net)}원 | ${NAME}`;
-    const description = `2026년 기준 연봉 ${label}의 월 실수령액은 ${won(r.net)}원이에요. 국민연금 ${won(r.pension)}원, 건강보험 ${won(r.health)}원, 소득세 ${won(r.incomeTax)}원 등 공제 내역과 부양가족별 실수령액을 확인하세요.`;
+    const title = `연봉 ${plain(m)} 실수령액 ${Y} - 월 ${won(r.net)}원 | ${NAME}`;
+    const description = `${Y}년 기준 연봉 ${label}의 월 실수령액은 ${won(r.net)}원이에요. 국민연금 ${won(r.pension)}원, 건강보험 ${won(r.health)}원, 소득세 ${won(r.incomeTax)}원 등 공제 내역과 부양가족별 실수령액을 확인하세요.`;
 
     // 부양가족·자녀별 표
     const famRows = [
@@ -370,7 +382,7 @@ function buildSalaryPages() {
       [`연봉 ${label}의 4대보험료는 얼마인가요?`, `매달 국민연금 ${won(r.pension)}원, 건강보험 ${won(r.health)}원, 장기요양보험 ${won(r.care)}원, 고용보험 ${won(r.employment)}원으로 합계 ${won(r.insurance)}원이에요.`],
       [`연봉 ${label}의 소득세는 얼마인가요?`, `부양가족 1명이면 소득세 ${won(r.incomeTax)}원과 지방소득세 ${won(r.localTax)}원을 매달 떼요. 부양가족이 늘거나 8~20세 자녀가 있으면 줄어들어요.`],
       [`퇴직금 포함 연봉 ${label}이면 실수령액은요?`, `퇴직금이 포함된 연봉은 13으로 나누기 때문에 세전 월급이 ${won(sev.gross)}원, 실수령액은 월 ${won(sev.net)}원이에요.`],
-      [`연봉 ${label}은 시급으로 얼마인가요?`, `주 40시간 기준 월 209시간으로 나누면 시급 약 ${won(hourlyWage)}원이에요. 2026년 최저시급은 ${won(C.RATES.minWage)}원이에요.`],
+      [`연봉 ${label}은 시급으로 얼마인가요?`, `주 40시간 기준 월 209시간으로 나누면 시급 약 ${won(hourlyWage)}원이에요. ${Y}년 최저시급은 ${won(R.minWage)}원이에요.`],
     ];
 
     page({
@@ -382,11 +394,11 @@ function buildSalaryPages() {
       dataAttrs: ` data-annual="${m * 10000}"`,
       scripts: ["taxtable", "calc", "view", "app"],
       jsonld: [faqLD(faq), crumbLD([[NAME, SITE_URL + "/"], ["연봉표", SITE_URL + "/salary-table/"], [`연봉 ${label} 실수령액`, url]])],
-      body: (root) => `${salaryCalc(root, m, `연봉 ${label} 실수령액 (2026년 기준)`)}
+      body: (root) => `${salaryCalc(root, m, `연봉 ${label} 실수령액 (${Y}년 기준)`)}
 <section class="section"><div class="wrap split">
 <div class="prose">
 <h2>연봉 ${label}, 매달 얼마가 빠지나요</h2>
-<p>2026년 기준 연봉 ${label}의 세전 월급은 <strong>${won(r.gross)}원</strong>이고, 실제로 받는 돈은 <strong>월 ${won(r.net)}원</strong>이에요. 매달 ${won(r.deductions)}원, 세전 월급의 ${V.percent(r.deductionRate)}가 공제됩니다.</p>
+<p>${Y}년 기준 연봉 ${label}의 세전 월급은 <strong>${won(r.gross)}원</strong>이고, 실제로 받는 돈은 <strong>월 ${won(r.net)}원</strong>이에요. 매달 ${won(r.deductions)}원, 세전 월급의 ${V.percent(r.deductionRate)}가 공제됩니다.</p>
 <p>공제액 중 ${won(r.insurance)}원은 4대보험이고 ${won(r.incomeTax + r.localTax)}원은 소득세와 지방소득세예요. 소득세는 연말정산에서 다시 정산되므로 실제로 내는 세금은 공제 항목에 따라 달라져요.</p>
 <ul>
 <li>연 실수령액: 약 ${man(r.annualNet)}</li>
@@ -419,8 +431,8 @@ ${next ? `<a class="btn" href="${root}salary/${next}/">연봉 ${manLabel(next)}<
 }
 
 function buildSalaryTable() {
-  const title = `2026 연봉 실수령액 표 - 2,000만원부터 2억까지 | ${NAME}`;
-  const description = "2026년 4대보험 요율과 근로소득 간이세액표를 반영한 연봉별 월 실수령액 표예요. 부양가족 수를 바꾸면 표 전체가 다시 계산돼요.";
+  const title = `${Y} 연봉 실수령액 표 - 2,000만원부터 2억까지 | ${NAME}`;
+  const description = `${Y}년 4대보험 요율과 근로소득 간이세액표를 반영한 연봉별 월 실수령액 표예요. 부양가족 수를 바꾸면 표 전체가 다시 계산돼요.`;
   const faq = [
     ["표의 기준은 무엇인가요?", "비과세 식대 월 20만원, 8~20세 자녀 없음, 퇴직금 별도, 원천징수 100% 기준이에요. 부양가족 수는 표 위에서 바꿀 수 있어요."],
     ["연봉 협상 때 어떻게 쓰나요?", "제안받은 연봉과 지금 연봉의 월 실수령액 차이를 보세요. 세전 인상분이 모두 손에 남지는 않아요. 홈 화면의 비교 칸에 두 연봉을 넣으면 차이를 바로 계산해 줘요."],
@@ -434,7 +446,7 @@ function buildSalaryTable() {
     scripts: ["taxtable", "calc", "view", "app"],
     jsonld: [faqLD(faq)],
     body: (root) => `<div class="wrap"><section class="section" style="border-top:0">
-<h1 class="ask" style="font-size:clamp(28px,4vw,44px)">2026 연봉 실수령액 표</h1>
+<h1 class="ask" style="font-size:clamp(28px,4vw,44px)">${Y} 연봉 실수령액 표</h1>
 <p class="lede" style="margin-top:14px">비과세 식대 월 20만원 기준이에요. 연봉을 누르면 공제 내역과 부양가족별 금액을 자세히 볼 수 있어요.</p>
 <div class="table-tools"><span class="lab">부양가족 (본인 포함)</span>${segment("tableFamily", "부양가족", [["1", "1명"], ["2", "2명"], ["3", "3명"], ["4", "4명"]], "1")}</div>
 <div class="table-wrap"><table id="salaryTable">
@@ -457,7 +469,7 @@ function buildSeverance() {
   const start = String(+end.slice(0, 4) - 3) + end.slice(4);
   const inp = { start, end, monthlyPay: 3500000, annualBonus: 0, leavePay: 0 };
   const r = C.severance(inp);
-  const title = `퇴직금 계산기 2026 - 퇴직소득세까지 실수령 퇴직금 계산 | ${NAME}`;
+  const title = `퇴직금 계산기 ${Y} - 퇴직소득세까지 실수령 퇴직금 계산 | ${NAME}`;
   const description = "입사일, 퇴직일, 월급만 넣으면 법정 퇴직금과 퇴직소득세, 실제로 받는 퇴직금을 바로 계산해요. 1일 평균임금 산정 과정과 근속연수공제까지 보여 줘요.";
   const faq = [
     ["퇴직금은 누가 받을 수 있나요?", "같은 사업장에서 1년(365일) 이상, 4주 평균 주 15시간 이상 일한 근로자라면 정규직·계약직·아르바이트 구분 없이 받을 수 있어요."],
@@ -477,7 +489,7 @@ function buildSeverance() {
     body: (root) => `<div class="wrap">
 <section class="calc" aria-label="퇴직금 계산기">
 <div class="calc-intro">
-<h1>2026년 퇴직금 계산기</h1>
+<h1>${Y}년 퇴직금 계산기</h1>
 <p class="ask"><label for="monthlyPay">월급</label> <span class="big-field"><input id="monthlyPay" inputmode="numeric" autocomplete="off" data-max-digits="10" value="${won(inp.monthlyPay)}" aria-label="퇴직 전 3개월 월평균 임금 (원)"><span class="unit">원</span></span>
 <span class="ask-tail">받다가 그만두면 받는 퇴직금은</span></p>
 <div class="fields duo" style="margin-top:32px">
@@ -511,14 +523,14 @@ ${adSlot()}
 
 // ── 시급·주휴수당 ────────────────────────────────────────
 function buildHourly() {
-  const inp = { wage: C.RATES.minWage, hoursPerDay: 8, daysPerWeek: 5, deduction: "none" };
+  const inp = { wage: R.minWage, hoursPerDay: 8, daysPerWeek: 5, deduction: "none" };
   const r = C.hourly(inp);
-  const title = `알바 월급 계산기 2026 - 최저시급 10,320원, 주휴수당 포함 | ${NAME}`;
-  const description = "시급과 근무 시간만 넣으면 주휴수당을 포함한 주급·월급, 3.3% 또는 4대보험 공제 후 실수령액을 계산해요. 2026년 최저시급 10,320원 기준.";
-  const mw = C.RATES.minWage;
+  const title = `알바 월급 계산기 ${Y} - 최저시급 ${won(R.minWage)}원, 주휴수당 포함 | ${NAME}`;
+  const description = `시급과 근무 시간만 넣으면 주휴수당을 포함한 주급·월급, 3.3% 또는 4대보험 공제 후 실수령액을 계산해요. ${Y}년 최저시급 ${won(R.minWage)}원 기준.`;
+  const mw = R.minWage;
   const faq = [
     ["주휴수당은 누가 받나요?", "1주 소정근로시간이 15시간 이상이고, 그 주에 정해진 근무일을 모두 출근했다면 받아요. 주 40시간이면 8시간분, 그보다 적으면 근무시간에 비례해요 (주 근무시간 ÷ 40 × 8시간)."],
-    ["2026년 최저임금 월급은 얼마인가요?", `시급 ${won(mw)}원, 주 40시간 기준 월 209시간(주휴 포함)으로 ${won(mw * 209)}원이에요. 일급(8시간)은 ${won(mw * 8)}원이에요.`],
+    [`${Y}년 최저임금 월급은 얼마인가요?`, `시급 ${won(mw)}원, 주 40시간 기준 월 209시간(주휴 포함)으로 ${won(mw * 209)}원이에요. 일급(8시간)은 ${won(mw * 8)}원이에요.`],
     ["3.3%와 4대보험 중 무엇을 골라야 하나요?", "근로계약서를 쓰고 주 15시간 이상 일하면 원칙적으로 4대보험 대상이에요. 3.3%는 사업소득(프리랜서)으로 신고할 때 떼는 세금이고, 5월 종합소득세 신고로 대부분 돌려받을 수 있어요."],
     ["월 환산 시간은 어떻게 계산하나요?", "(주 근무시간 + 주휴시간) × 365일 ÷ 7일 ÷ 12개월을 반올림해요. 주 40시간이면 (40 + 8) × 4.345 ≒ 209시간이에요."],
   ];
@@ -533,7 +545,7 @@ function buildHourly() {
     body: (root) => `<div class="wrap">
 <section class="calc" aria-label="알바 월급 계산기">
 <div class="calc-intro">
-<h1>2026년 알바 월급·주휴수당 계산기</h1>
+<h1>${Y}년 알바 월급·주휴수당 계산기</h1>
 <p class="ask"><label for="wage">시급</label> <span class="big-field"><input id="wage" inputmode="numeric" autocomplete="off" data-max-digits="7" value="${won(inp.wage)}" aria-label="시급 (원)"><span class="unit">원</span></span>으로
 <span class="ask-tail">한 달 일하면 받는 돈은</span></p>
 <div class="fields duo" style="margin-top:32px">
@@ -552,7 +564,7 @@ ${actions()}
 ${adSlot()}
 <section class="section"><div class="wrap split">
 <div>
-<h2>2026년 최저임금 환산표</h2>
+<h2>${Y}년 최저임금 환산표</h2>
 <div class="table-wrap"><table>
 <thead><tr><th scope="col">기준</th><th scope="col">금액</th></tr></thead>
 <tbody>
@@ -562,7 +574,7 @@ ${adSlot()}
 <tr><td>월급 (209시간)</td><td class="num hl">${won(mw * 209)}원</td></tr>
 <tr><td>연봉 환산</td><td class="num">${won(mw * 209 * 12)}원</td></tr>
 </tbody></table></div>
-<p class="lede" style="margin-top:14px">고용노동부 고시 제2025-47호. 2025년 10,030원에서 2.9% 올랐어요.</p>
+<p class="lede" style="margin-top:14px">${R.minWageNotice}. ${Y - 1}년 ${won(R.minWagePrev)}원에서 ${((R.minWage / R.minWagePrev - 1) * 100).toFixed(1)}% 올랐어요.</p>
 </div>
 <div><h2>자주 묻는 질문</h2>${faqBlock(faq)}</div>
 </div></section>`,
@@ -694,13 +706,13 @@ ${adSlot()}
 // ── 계산 기준 ────────────────────────────────────────────
 function buildAbout() {
   const rows = [
-    ["국민연금", "근로자 4.75% (총 9.5%). 기준소득월액 하한 41만원, 상한 659만원 (2026. 7. ~ 2027. 6.)", "국민연금법, 보건복지부 고시"],
-    ["건강보험", "근로자 3.595% (총 7.19%)", "국민건강보험법 시행령"],
-    ["장기요양보험", "건강보험료의 13.14% (소득의 0.9448%)", "노인장기요양보험법 시행령"],
-    ["고용보험", "근로자 0.9% (실업급여)", "고용보험 및 산업재해보상보험의 보험료징수 등에 관한 법률"],
-    ["근로소득세", "근로소득 간이세액표 원문 값. 8~20세 자녀 1명 20,830원, 2명 45,830원, 3명 이상 2명 초과 1명당 33,330원 추가 공제", "소득세법 시행령 별표2 (2026. 2. 27. 개정, 3. 1. 이후 원천징수분)"],
+    ["국민연금", `근로자 ${pctOf(R.pension)} (총 ${R.pensionTotal}). 기준소득월액 하한 ${man(R.pensionMin)}, 상한 ${man(R.pensionMax)} (${R.pensionPeriod})`, "국민연금법, 보건복지부 고시"],
+    ["건강보험", `근로자 ${pctOf(R.health)} (총 ${R.healthTotal})`, "국민건강보험법 시행령"],
+    ["장기요양보험", `건강보험료의 ${pctOf(R.care)} (소득의 ${R.careIncome})`, "노인장기요양보험법 시행령"],
+    ["고용보험", `근로자 ${pctOf(R.employment)} (실업급여)`, "고용보험 및 산업재해보상보험의 보험료징수 등에 관한 법률"],
+    ["근로소득세", "근로소득 간이세액표 원문 값. 8~20세 자녀 1명 20,830원, 2명 45,830원, 3명 이상 2명 초과 1명당 33,330원 추가 공제", `소득세법 시행령 별표2 (${R.taxTableRevised} 개정)`],
     ["지방소득세", "소득세의 10%", "지방세법"],
-    ["최저임금", "시급 10,320원, 월 2,156,880원 (209시간)", "고용노동부 고시 제2025-47호"],
+    ["최저임금", `시급 ${won(R.minWage)}원, 월 ${won(R.minWage * 209)}원 (209시간)`, R.minWageNotice],
     ["퇴직소득세", "근속연수공제, 환산급여공제, 기본세율 6~45%", "소득세법 제48조, 제55조"],
     ["이자소득세", "15.4% (소득세 14% + 지방소득세 1.4%)", "소득세법 제129조"],
   ];
@@ -708,12 +720,12 @@ function buildAbout() {
     path: "about/",
     nav: "",
     title: `계산 기준과 출처 | ${NAME}`,
-    description: `${NAME}가 쓰는 2026년 4대보험 요율, 근로소득 간이세액표, 최저임금, 퇴직소득세 기준과 근거 법령을 정리했어요.`,
+    description: `${NAME}가 쓰는 ${Y}년 4대보험 요율, 근로소득 간이세액표, 최저임금, 퇴직소득세 기준과 근거 법령을 정리했어요.`,
     body: (root) => `<div class="wrap"><section class="section" style="border-top:0">
 <h1 class="ask" style="font-size:clamp(28px,4vw,44px)">계산 기준과 출처</h1>
 <p class="lede" style="margin-top:14px">모든 계산은 아래 기준을 그대로 따라요. 법령이 바뀌면 바로 고치고, 고친 날짜를 바닥글에 적어 둡니다.</p>
 <div class="table-wrap"><table>
-<caption>2026년 적용 기준</caption>
+<caption>${R.effective}부터 적용하는 기준</caption>
 <thead><tr><th scope="col">항목</th><th scope="col" style="text-align:left">기준</th><th scope="col" style="text-align:left">근거</th></tr></thead>
 <tbody>${rows.map(([a, b, c]) => `<tr><td>${a}</td><td style="text-align:left;white-space:normal">${b}</td><td style="text-align:left;white-space:normal">${c}</td></tr>`).join("")}</tbody>
 </table></div>
@@ -742,8 +754,8 @@ function buildAbout() {
 <li><a href="https://www.minimumwage.go.kr" target="_blank" rel="noopener">최저임금위원회</a></li>
 <li><a href="https://www.nts.go.kr" target="_blank" rel="noopener">국세청</a></li>
 </ul>
-<h2>2027년 1월에 바뀌는 것</h2>
-<p>국민연금 요율이 10%(근로자 5%)로 오르고, 최저시급이 10,700원이 돼요. 확정 고시가 나오는 대로 반영할게요.</p>
+<h2>앞으로 바뀌는 것</h2>
+<p>${R.next}</p>
 </div>
 </div></section>`,
   });
@@ -783,8 +795,8 @@ write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml
 write(
   "sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap
-    .map((u) => `<url><loc>${u}</loc><lastmod>${TODAY}</lastmod></url>`)
+    .map((u) => `<url><loc>${u}</loc><lastmod>${LASTMOD}</lastmod></url>`)
     .join("\n")}\n</urlset>\n`
 );
 if (/example\.github\.io/.test(SITE_URL)) console.warn("! SITE_URL이 예시 주소예요. GitHub Actions 배포 시 자동으로 바뀌고, 로컬 미리보기에는 영향이 없어요.");
-console.log(`✓ ${sitemap.length}개 페이지를 dist/에 만들었어요 (${SITE_URL})`);
+console.log(`✓ ${sitemap.length}개 페이지를 dist/에 만들었어요 (${SITE_URL}, ${AS_OF} 기준 → ${R.effective} 요율)`);
