@@ -11,7 +11,8 @@ const CFG = require("./site.config.js");
 
 const SRC = path.join(__dirname, "src");
 const OUT = path.join(__dirname, "dist");
-const SITE_URL = (process.env.SITE_URL || CFG.siteUrl).replace(/\/+$/, "");
+// configure-pages가 커스텀 도메인 주소를 http://로 넘겨줄 때가 있어 https로 맞춘다
+const SITE_URL = (process.env.SITE_URL || CFG.siteUrl).replace(/\/+$/, "").replace(/^http:\/\/(?!localhost|127\.0\.0\.1)/, "https://");
 const BASE_PATH = new URL(SITE_URL + "/").pathname;
 const TODAY = new Date().toISOString().slice(0, 10);
 const NAME = CFG.name;

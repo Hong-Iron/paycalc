@@ -4,7 +4,7 @@ module.exports = {
 
   // GitHub Actions로 배포하면 SITE_URL 환경변수(저장소의 Pages 주소)가 자동으로 우선 적용됩니다.
   // 커스텀 도메인을 연결했다면 여기에 적으세요. 예: "https://wolgeup.kr"
-  siteUrl: "https://example.github.io/paycalc",
+  siteUrl: "https://smash-univ.app/paycalc",
 
   // 후원 링크 — 결과를 공유·저장한 직후나 4번째 방문부터 조용히 한 줄로 보여 줍니다.
   // 예: "https://ko-fi.com/아이디", "https://buymeacoffee.com/아이디", 팬딩·투네이션 페이지
