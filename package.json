@@ -1,0 +1,12 @@
+{
+  "name": "paycalc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "월급계산소 — 2026 연봉 실수령액·퇴직금·알바 월급·대출·적금 계산기 (GitHub Pages 정적 사이트)",
+  "scripts": {
+    "test": "node test.js",
+    "build": "node build.js",
+    "serve": "node build.js && python3 -m http.server 4173 --directory dist"
+  },
+  "engines": { "node": ">=18" }
+}

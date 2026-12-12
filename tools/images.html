@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&display=block&text=0123456789%2C.%25%2B-">
+<style>body{margin:0;background:#333;font-family:"Pretendard Variable"} canvas{display:block;margin:12px auto;max-width:96vw}</style>
+</head><body><p id="s" style="color:#fff;text-align:center">만드는 중…</p>
+<script>
+const sans = '"Pretendard Variable", sans-serif', num = 'Archivo, ' + sans;
+const col = { paper:"#eef1ec", sheet:"#ffffff", ink:"#17212b", ink2:"#4b5763", ink3:"#7f8a94", rule:"#d5dbd4", green:"#1f6146", seal:"#c23b2e" };
+const KO = "월급계산소연봉넣으면매달받는돈원단위까지급여명세서예상지급공제국민연금건강보험장기요양고용소득세지방실수령액기준만이면한달에";
+async function fonts() {
+  await Promise.all([
+    document.fonts.load('800 60px "Pretendard Variable"', KO),
+    document.fonts.load('600 30px "Pretendard Variable"', KO),
+    document.fonts.load('800 80px Archivo', '0123456789,'),
+    document.fonts.load('600 30px Archivo', '0123456789,'),
+  ]);
+}
+function stamp(ctx, x, y, r) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-13 * Math.PI / 180);
+  ctx.strokeStyle = col.seal; ctx.globalAlpha = .88;
+  ctx.lineWidth = r * .08; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+  ctx.lineWidth = r * .04; ctx.beginPath(); ctx.arc(0, 0, r * .84, 0, 7); ctx.stroke();
+  ctx.fillStyle = col.seal; ctx.textAlign = "center";
+  ctx.font = `800 ${r * .44}px ${num}`; ctx.fillText("2026", 0, -r * .02);
+  ctx.font = `800 ${r * .4}px ${sans}`; ctx.fillText("기준", 0, r * .46);
+  ctx.restore();
+}
+function og() {
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 630;
+  const x = c.getContext("2d");
+  x.fillStyle = col.paper; x.fillRect(0, 0, 1200, 630);
+  // 왼쪽 글
+  x.fillStyle = col.ink; x.font = `800 34px ${sans}`; x.fillText("월급계산소", 80, 110);
+  x.font = `800 70px ${sans}`; x.fillText("연봉 넣으면", 80, 270); x.fillText("매달 받는 돈", 80, 360);
+  x.fillStyle = col.ink2; x.font = `600 30px ${sans}`;
+  x.fillText("2026 4대보험·간이세액표 그대로", 80, 440);
+  x.fillText("원 단위까지 계산해요", 80, 486);
+  // 오른쪽 명세서
+  const sx = 640, sy = 70, sw = 480, sh = 560;
+  x.save(); x.shadowColor = "rgba(23,33,43,.2)"; x.shadowBlur = 40; x.shadowOffsetY = 16;
+  x.fillStyle = col.sheet; x.fillRect(sx, sy, sw, sh); x.restore();
+  x.fillStyle = col.paper; for (let h = sx + 12; h < sx + sw; h += 24) { x.beginPath(); x.arc(h, sy, 6, 0, 7); x.fill(); }
+  x.fillStyle = col.ink; x.font = `800 32px ${sans}`; x.fillText("급여명세서", sx + 40, sy + 70);
+  x.fillStyle = col.ink3; x.font = `500 21px ${sans}`; x.fillText("연봉 4,000만원  부양가족 1명", sx + 40, sy + 108);
+  stamp(x, sx + sw - 82, sy + 78, 46);
+  const rows = [["국민연금", "148,810"], ["건강보험", "112,640"], ["장기요양보험", "14,800"], ["고용보험", "28,190"], ["소득세", "84,620"], ["지방소득세", "8,460"]];
+  let y = sy + 150;
+  x.strokeStyle = col.rule; x.setLineDash([6, 6]); x.lineWidth = 2; x.beginPath(); x.moveTo(sx + 40, y); x.lineTo(sx + sw - 40, y); x.stroke(); x.setLineDash([]);
+  y += 44;
+  rows.forEach(([a, b]) => {
+    x.fillStyle = col.ink; x.textAlign = "left"; x.font = `500 23px ${sans}`; x.fillText(a, sx + 40, y);
+    x.textAlign = "right"; x.font = `600 24px ${num}`; x.fillText(b, sx + sw - 40, y); y += 38;
+  });
+  y += 4; x.strokeStyle = col.ink; x.lineWidth = 3; x.beginPath(); x.moveTo(sx + 40, y); x.lineTo(sx + sw - 40, y); x.stroke();
+  x.textAlign = "left"; x.fillStyle = col.ink; x.font = `700 23px ${sans}`; x.fillText("월 실수령액", sx + 40, y + 40);
+  x.fillStyle = col.green; x.textAlign = "right"; x.font = `700 30px ${sans}`; x.fillText("원", sx + sw - 40, y + 112);
+  x.font = `800 72px ${num}`; x.fillText("2,935,813", sx + sw - 76, y + 112);
+  return c;
+}
+function icon() {
+  const c = document.createElement("canvas"); c.width = 180; c.height = 180;
+  const x = c.getContext("2d");
+  x.fillStyle = col.green; x.fillRect(0, 0, 180, 180);
+  x.fillStyle = "#fff"; x.beginPath(); x.moveTo(40, 46);
+  for (let i = 0; i < 5; i++) x.arc(50 + i * 20, 46, 10, Math.PI, 0, true);
+  x.lineTo(140, 146); x.lineTo(40, 146); x.closePath(); x.fill();
+  x.strokeStyle = col.ink; x.lineWidth = 8; x.beginPath(); x.moveTo(58, 82); x.lineTo(122, 82); x.moveTo(58, 102); x.lineTo(100, 102); x.stroke();
+  x.strokeStyle = col.green; x.lineWidth = 12; x.beginPath(); x.moveTo(58, 126); x.lineTo(122, 126); x.stroke();
+  return c;
+}
+async function post(name, canvas) {
+  const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+  await fetch("/save?name=" + name, { method: "POST", body: blob });
+  document.body.appendChild(canvas);
+}
+fonts().then(async () => { await post("og.png", og()); await post("icon-180.png", icon()); document.getElementById("s").textContent = "저장 완료"; });
+</script></body></html>
